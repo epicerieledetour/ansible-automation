@@ -18,7 +18,7 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-{% for target in blackbox_probe_targets %}
+{% for target in grafana_blackbox_probe_targets %}
       - targets: ["{{ target.url }}"]
         labels:
           service: "{{ target.service }}"
