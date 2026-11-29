@@ -1,0 +1,8 @@
+---
+# Declared here rather than in the monitoring role: the marker is a property of
+# this application. Collected by the grafana role, which builds blackbox.yml.
+service: WordPress
+expect: "<title>[^<]*Épicerie Le Détour"
+path: ""
+hostname_dev: wordpress.localhost
+hostname_prod: epicerieledetour.org

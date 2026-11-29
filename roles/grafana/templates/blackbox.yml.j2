@@ -12,7 +12,7 @@ modules:
       tls_config:
         insecure_skip_verify: true
 {% endif %}
-{% for target in blackbox_availability_targets %}
+{% for target in grafana_availability_targets %}
 
   {{ target.service | lower }}:
     prober: http

@@ -1,0 +1,8 @@
+---
+# Declared here rather than in the monitoring role: the marker is a property of
+# this application. Collected by the grafana role, which builds blackbox.yml.
+service: Vouchers
+expect: "<title>Bons solidaires</title>"
+path: ""
+hostname_dev: vouchers.localhost
+hostname_prod: vouchers.epicerieledetour.org

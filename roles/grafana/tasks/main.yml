@@ -101,6 +101,18 @@
               - prometheus
               - prometheus-blackbox-exporter
 
+        # The list accumulates through set_fact, so the targets would be
+        # duplicated if this role were applied twice to the same host in one run.
+        # playbook.yml applies it once: this is a note, not a safeguard.
+        - name: Collect application availability declarations
+          ansible.builtin.set_fact:
+            grafana_availability_targets: >-
+              {{ grafana_availability_targets | default([])
+                 + [ lookup('ansible.builtin.file',
+                            playbook_dir ~ '/roles/' ~ item ~ '/files/availability.yml')
+                     | from_yaml ] }}
+          loop: "{{ grafana_availability_roles }}"
+
         - name: Instanciate prometheus config
           ansible.builtin.template:
             src: prometheus.yml.j2

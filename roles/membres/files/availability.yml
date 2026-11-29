@@ -1,0 +1,11 @@
+---
+# Declared here rather than in the monitoring role: the marker is a property of
+# this application. Collected by the grafana role, which builds blackbox.yml.
+#
+# Served from a periodically regenerated file: this tells that the file is
+# readable, not that it is up to date. Freshness is a different problem.
+service: Membres
+expect: '"hours_in_bank"'
+path: /members.json
+hostname_dev: membres.localhost
+hostname_prod: membres.epicerieledetour.org
