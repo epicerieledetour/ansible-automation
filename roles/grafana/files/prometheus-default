@@ -1,4 +1,4 @@
-# {{ ansible_managed }}
+# Deployed by the grafana Ansible role: edit it there, not on the server
 #
 # Read by the prometheus unit of Pigsty's package, as $PROMETHEUS_OPTS. Only
 # what prometheus.yml can't set: retention is there. The data stays where

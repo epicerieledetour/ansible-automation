@@ -134,16 +134,16 @@
             state: latest
           notify: prometheus changed
 
-        - name: Instanciate prometheus flags
-          ansible.builtin.template:
-            src: prometheus-default.j2
+        - name: Copy prometheus flags
+          ansible.builtin.copy:
+            src: prometheus-default
             dest: /etc/default/prometheus
             mode: u=r,g=r,o=r
           notify: prometheus changed
 
-        # Debian's data directory, set in prometheus-default.j2: already there
-        # on hosts that had Debian's package, made here on new ones rather
-        # than left to Prometheus, as it isn't Pigsty's default
+        # Debian's data directory, set in files/prometheus-default: already
+        # there on hosts that had Debian's package, made here on new ones
+        # rather than left to Prometheus, as it isn't Pigsty's default
         # The debian package takes care of this, but not the Pigsty one.
         - name: Make prometheus data directory
           ansible.builtin.file:
