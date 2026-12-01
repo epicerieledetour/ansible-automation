@@ -200,8 +200,24 @@ method:
 `slack_post_message_url` to post to, the bot token `slack_token`, and the
 channels `slack_alerts_channel` and `slack_info_channel`. Every sender uses
 these variables, never a token or a webhook of its own. The token is
-vault-encrypted in `group_vars/all/vault.yml` as `vault_slack_token`. **No
-sender is configured yet.**
+vault-encrypted in `group_vars/all/vault.yml` as `vault_slack_token`.
+
+Grafana has a contact point per channel, named after it:
+`comité-informatique` and `comité-informatique-bots`, provisioned from
+`roles/grafana/templates/slack-contact-points.yml.j2`. No notification policy
+routes to them: an alert rule names its contact point itself, in its
+`notification_settings`. A rule that doesn't goes to Grafana's default contact
+point, which isn't configured, and notifies nobody.
+
+```yaml
+notification_settings:
+  receiver: comité-informatique
+```
+
+grafana-server gets the token as a systemd credential, from the root-only
+`/etc/grafana/slack-token`, which the contact points read with `$__file{}`.
+**No alert rule uses the contact points yet, and borgmatic doesn't notify
+yet.**
 
 On a Molecule/dev environment no notification reaches Slack: the URL points at
 the `alert_sink` role's HTTP server on the grafana host, and the token is a
@@ -251,12 +267,14 @@ vault_slack_token: "xoxb-..."
 ```
 
 Then deploy it everywhere it is used: the member count, which checks the token
-right away, and the roles of the senders, checked with a test notification
-from each:
+right away, Grafana, restarted to read it, and the roles of any other sender.
+Check the contact points with their **Test** button, in Grafana's **Alerting**
+→ **Contact points**:
 
 ```bash
 ansible-playbook playbook.yml --tags slack_metrics
-ansible-playbook playbook.yml --tags <sender role>
+ansible-playbook playbook.yml --tags grafana
+ansible-playbook playbook.yml --tags <other sender role>
 ```
 
 To check the current value without editing:
@@ -655,11 +673,15 @@ on GET:
 
 ```bash
 $ uv run molecule login --host srv1
-srv1$ curl -s http://localhost:8181/ | jq '{time, channel: .payload.channel, text: .payload.text, answer}'
+srv1$ curl -s http://localhost:8181/ | jq '{time, channel: .payload.channel, text: (.payload.text // .payload.attachments[0].title), answer}'
 ```
 
 Messages to `#comité-informatique` are alerts, those to
 `#comité-informatique-bots` information, see [Notifications](#notifications).
+Grafana's put their title in `attachments` rather than `text`. In development,
+the grafana role adds two alert rules that always fire, in Grafana's
+"Molecule" folder, one per contact point: `molecule verify` checks that both
+of their notifications reach the sink.
 The sink only accepts the development token, `alert_sink_token` in
 `group_vars/all/vars.yml`, and reads requests the way Slack does: the body as
 JSON only with `Content-Type: application/json`, as a form otherwise, and the

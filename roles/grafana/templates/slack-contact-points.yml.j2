@@ -1,0 +1,31 @@
+---
+# Deployed by the grafana role: edit it there, not on the server
+#
+# A Slack contact point per notification channel, see the README's
+# "Notifications". No notification policy routes to them: an alert rule names
+# one of them in its notification_settings, for instance
+#   notification_settings:
+#     receiver: comité-informatique
+# In development they post to the alert sink, with its fake token.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: comité-informatique
+    receivers:
+      - uid: slack-comite-informatique
+        type: slack
+        settings:
+          recipient: "{{ slack_alerts_channel }}"
+          # chat.postMessage, or the alert sink in development
+          endpointUrl: "{{ slack_post_message_url }}"
+          # The credential of grafana-server-slack-token.conf
+          token: "$__file{/run/credentials/grafana-server.service/slack-token}"
+  - orgId: 1
+    name: comité-informatique-bots
+    receivers:
+      - uid: slack-comite-informatique-bots
+        type: slack
+        settings:
+          recipient: "{{ slack_info_channel }}"
+          endpointUrl: "{{ slack_post_message_url }}"
+          token: "$__file{/run/credentials/grafana-server.service/slack-token}"

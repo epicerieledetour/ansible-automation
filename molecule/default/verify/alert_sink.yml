@@ -93,6 +93,38 @@
         that: alert_sink_token not in _alert_sink_log.content
         fail_msg: "The sink's log contains its token"
 
+    # Grafana's contact points, through the always firing rules of
+    # roles/grafana/files/molecule-alert-rules.yml: evaluated every 10 s, then
+    # notified once Grafana's group wait, 30 s by default, is over
+    - name: "Alert sink: wait for Grafana's notifications"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ alert_sink_port }}/"
+        return_content: true
+      register: _alert_sink_grafana
+      failed_when: false
+      until: >-
+        (_alert_sink_grafana.content | default('')).splitlines()
+        | select('search', 'Molecule notification check') | map('from_json')
+        | selectattr('answer.ok') | map(attribute='payload.channel')
+        | intersect([slack_alerts_channel, slack_info_channel]) | length == 2
+      retries: 18
+      delay: 10
+
+    - name: "Alert sink: Grafana posted to both channels"
+      vars:
+        _channels: >-
+          {{ (_alert_sink_grafana.content | default('')).splitlines()
+          | select('search', 'Molecule notification check') | map('from_json')
+          | selectattr('answer.ok') | map(attribute='payload.channel')
+          | unique | list }}
+      ansible.builtin.assert:
+        that:
+          - slack_alerts_channel in _channels
+          - slack_info_channel in _channels
+        fail_msg: >-
+          Grafana's Molecule notification check reached the sink, accepted,
+          for {{ _channels }} only, see journalctl -u grafana-server
+
   rescue:
     - name: "Alert sink: record failure"
       ansible.builtin.set_fact:
