@@ -1,0 +1,7 @@
+# Deployed by the grafana Ansible role: edit it there, not on the server
+#
+# Read by the loki unit of Pigsty's package, as $LOKI_OPTS, when apt picked
+# Pigsty's loki over Grafana's: point it at the role's config rather than
+# Pigsty's /etc/loki.yml. Grafana's own unit doesn't read this file, and
+# loads /etc/loki/config.yml directly.
+LOKI_OPTS='-config.file=/etc/loki/config.yml'

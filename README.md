@@ -273,11 +273,22 @@ applies to every metric, the servers' node_exporter ones included. The
 
 That setting needs Prometheus 3.11 or newer, and Debian is behind (2.53 in
 trixie, 3.5 in forky): Prometheus comes from [Pigsty](https://pigsty.io)'s
-repository, `pigsty-infra`, enabled through `extrepo` like Grafana's. It is a
-third-party repository that also carries Grafana and other packages, so
-`/etc/apt/preferences.d/pigsty-infra` only allows `prometheus` from it. Like
+repository, `pigsty-infra`, enabled through `extrepo` like Grafana's. Like
 every package, it is upgraded by the `upgrade` role, and the `grafana` role
 restarts Prometheus when its binary was replaced, as Pigsty's package doesn't.
+
+The repository isn't pinned: it also carries Grafana, Loki and other packages,
+and apt takes each package from whichever repository has the highest version.
+On `srv1` that already makes Loki come from Pigsty, whose `3.7.10-1PGSTY`
+sorts above Grafana's own `3.7.10`, and Grafana does too whenever Pigsty has a
+newer release. Check with `apt-cache policy <package>` when in doubt.
+
+For Loki, the role works with either build. Pigsty's unit would load Pigsty's
+own `/etc/loki.yml`, so the role writes `/etc/default/loki` to point it at the
+role's `/etc/loki/config.yml`, which Grafana's unit loads directly. And as for
+Prometheus, it restarts Loki when its binary was replaced, which happens each
+time apt switches between the two builds. Any other package that apt takes
+from Pigsty this way would need the same care.
 
 Pigsty's package differs from Debian's in ways the role takes care of:
 
