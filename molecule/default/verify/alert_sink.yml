@@ -1,0 +1,99 @@
+---
+# Checked from the grafana host, where the alert sink stands in for Slack in
+# development: it answers like Slack's chat.postMessage and records what it
+# receives. Posts to localhost: slack_post_message_url needs the wireguard
+# address, from the host_vars that Molecule's inventory doesn't link.
+- name: Alert sink
+  vars:
+    _sink: "http://localhost:{{ alert_sink_port }}/api/chat.postMessage"
+  block:
+    # The sink's log is never cleared: a text of its own lets this run find
+    # its entry. set_fact fixes it once, a vars: entry would be re-evaluated,
+    # and so get a new timestamp, at each use.
+    - name: "Alert sink: pick this run's message"
+      ansible.builtin.set_fact:
+        _alert_sink_text: "molecule verify ping {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%S.%f') }}"
+
+    - name: "Alert sink: post a message"
+      ansible.builtin.uri:
+        url: "{{ _sink }}"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ slack_token }}"
+        body_format: json
+        body:
+          channel: "{{ slack_alerts_channel }}"
+          text: "{{ _alert_sink_text }}"
+        return_content: true
+      register: _alert_sink_post
+      failed_when: false
+      until: _alert_sink_post.status == 200
+      retries: 5
+      delay: 2
+
+    - name: "Alert sink: the sink accepts it like Slack"
+      vars:
+        _answer: "{{ _alert_sink_post.json | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - _alert_sink_post.status == 200
+          - _answer.ok | default(false)
+          - _answer.channel | default('') == slack_alerts_channel
+        fail_msg: >-
+          POST {{ _sink }} returned {{ _alert_sink_post.status }}:
+          {{ _alert_sink_post.content | default('') | truncate(300) }}
+
+    - name: "Alert sink: post with another token"
+      ansible.builtin.uri:
+        url: "{{ _sink }}"
+        method: POST
+        headers:
+          Authorization: Bearer xoxb-not-the-development-token
+        body_format: json
+        body:
+          channel: "{{ slack_alerts_channel }}"
+          text: molecule verify wrong token
+        return_content: true
+      register: _alert_sink_wrong_token
+
+    - name: "Alert sink: the sink refuses it like Slack"
+      vars:
+        _answer: "{{ _alert_sink_wrong_token.json | default({}) }}"
+      ansible.builtin.assert:
+        that: _answer.error | default('') == 'invalid_auth'
+        fail_msg: >-
+          A wrong token was answered with:
+          {{ _alert_sink_wrong_token.content | default('') | truncate(300) }}
+
+    - name: "Alert sink: read the sink"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ alert_sink_port }}/"
+        return_content: true
+      register: _alert_sink_log
+
+    - name: "Alert sink: the sink recorded this run's post"
+      vars:
+        _entries: >-
+          {{ _alert_sink_log.content.splitlines()
+          | select('search', _alert_sink_text | regex_escape)
+          | map('from_json') | list }}
+      ansible.builtin.assert:
+        that:
+          - _entries | length == 1
+          - _entries[0].payload.text == _alert_sink_text
+          - _entries[0].payload.channel == slack_alerts_channel
+          - _entries[0].answer.ok
+        fail_msg: >-
+          The sink on port {{ alert_sink_port }} recorded
+          {{ _entries | length }} entries for '{{ _alert_sink_text }}':
+          {{ _entries | to_json | truncate(300) }}
+
+    - name: "Alert sink: the sink kept the token out of its log"
+      ansible.builtin.assert:
+        that: alert_sink_token not in _alert_sink_log.content
+        fail_msg: "The sink's log contains its token"
+
+  rescue:
+    - name: "Alert sink: record failure"
+      ansible.builtin.set_fact:
+        verify_failures: "{{ verify_failures + ['alert_sink: ' ~ ansible_failed_result.msg] }}"

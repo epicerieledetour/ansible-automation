@@ -183,6 +183,94 @@ Workstation plays are tagged `never` and run only when explicitly asked for, see
 `kiosk1` holds a `host_vars` entry, and therefore the reserved Wireguard address
 `.80`, without being part of the active inventory yet.
 
+### Notifications
+
+The servers report to two Slack channels of the
+[epicerieledetour](https://epicerieledetour.slack.com) workspace, posting as
+the bot of Le Détour's Slack app through the
+[`chat.postMessage`](https://api.slack.com/methods/chat.postMessage) API
+method:
+
+| channel | what goes there | meant for |
+|---|---|---|
+| `#comité-informatique` | alerts that need someone to act, e.g. a server down for 5 minutes | Grafana's alert rules |
+| `#comité-informatique-bots` | information, e.g. a backup done, or failed | borgmatic on every backup source |
+
+`group_vars/all/vars.yml` holds everything a sender needs: the
+`slack_post_message_url` to post to, the bot token `slack_token`, and the
+channels `slack_alerts_channel` and `slack_info_channel`. Every sender uses
+these variables, never a token or a webhook of its own. The token is
+vault-encrypted in `group_vars/all/vault.yml` as `vault_slack_token`. **No
+sender is configured yet.**
+
+On a Molecule/dev environment no notification reaches Slack: the URL points at
+the `alert_sink` role's HTTP server on the grafana host, and the token is a
+fake one, `alert_sink_token`, which the sink checks for, so senders never get
+the real token. See [Alerting](#alerting) below to read what the sink
+received.
+
+#### The Slack app and its token
+
+One Slack app, with one bot token, serves both the notifications and the
+[Slack member count](#slack-member-count): it needs the `chat:write` scope to
+post, and `users:read` to list the members.
+
+1. Go to <https://api.slack.com/apps> and open the app. If it doesn't exist
+   yet, **Create New App** → **From scratch**, name it and pick the Le Détour
+   workspace.
+2. In **OAuth & Permissions** → **Scopes** → **Bot Token Scopes**, check that
+   both `chat:write` and `users:read` are listed. Nothing else is needed.
+3. At the top of the same page, **Reinstall to Workspace** (**Install to
+   Workspace** the first time) and allow it: a new scope only applies once the
+   app is reinstalled. If the workspace restricts app installs, a workspace
+   admin has to approve it.
+4. Copy the **Bot User OAuth Token**: it starts with `xoxb-`.
+5. Add the bot to both channels, since it can only post where it is a member:
+   in each channel, send `/invite @<app name>`.
+
+Messages show the app's name. To give the bot a name that fits both uses, set
+its display name in **App Home**.
+
+#### Setting or rotating the token
+
+The token is the `vault_slack_token` variable of `group_vars/all/vault.yml`, an
+Ansible Vault encrypted file, which both `slack_token` (the senders) and
+`slack_metrics_token` (the member count) read. Edit it in place, it opens
+decrypted in `$EDITOR` and is re-encrypted on save. The vault password is read
+from `vault_password.sh`, see
+[The vault password file](#the-vault-password-file).
+
+```bash
+ansible-vault edit group_vars/all/vault.yml
+# or, to pick the editor for this one command
+EDITOR=nano ansible-vault edit group_vars/all/vault.yml
+```
+
+```yaml
+vault_slack_token: "xoxb-..."
+```
+
+Then deploy it everywhere it is used: the member count, which checks the token
+right away, and the roles of the senders, checked with a test notification
+from each:
+
+```bash
+ansible-playbook playbook.yml --tags slack_metrics
+ansible-playbook playbook.yml --tags <sender role>
+```
+
+To check the current value without editing:
+
+```bash
+ansible-vault view group_vars/all/vault.yml
+```
+
+When rotating, revoke the old token from the app's **OAuth & Permissions**
+page only once the new one has been deployed everywhere.
+
+In development the senders get a fake token, but the member count gets the
+real one, since it reads the real workspace: Molecule's `srv1` holds it.
+
 ## The Ansible setup
 
 ### The vault password file
@@ -311,52 +399,18 @@ of the Slack workspace every day and writes the counts to `slack.prom` in
 node_exporter's textfile collector directory (`slack_metrics_textfile_dir`,
 Debian's `/var/lib/prometheus/node-exporter` by default), which serves them to
 Prometheus, shown on Grafana's "Slack" dashboard. It authenticates to Slack
-with a bot token stored in the vault.
+with the bot token of Le Détour's Slack app, the one the
+[notifications](#notifications) use too: see
+[The Slack app and its token](#the-slack-app-and-its-token) and
+[Setting or rotating the token](#setting-or-rotating-the-token).
 
-#### Creating the Slack app and its token
-
-The token belongs to a Slack app that only has the right to list members:
-
-1. Go to <https://api.slack.com/apps>, **Create New App** → **From scratch**;
-   name it (for example `Seat Checker`) and pick the Le Détour workspace.
-2. In **OAuth & Permissions** → **Scopes** → **Bot Token Scopes**, add
-   `users:read`. Nothing else is needed.
-3. At the top of the same page, **Install to Workspace** and allow it. If the
-   workspace restricts app installs, a workspace admin has to approve it.
-4. Copy the **Bot User OAuth Token**: it starts with `xoxb-`.
-
-#### Setting or rotating the token
-
-The token is the `vault_slack_metrics_token` variable of
-`group_vars/slack_metrics/vault.yml`, an Ansible Vault encrypted file. Edit it
-in place, it opens decrypted in `$EDITOR` and is re-encrypted on save:
-
-```bash
-ansible-vault edit group_vars/slack_metrics/vault.yml
-# or, to pick the editor for this one command
-EDITOR=nano ansible-vault edit group_vars/slack_metrics/vault.yml
-```
-
-```yaml
-vault_slack_metrics_token: "xoxb-..."
-```
-
-Then deploy it. The role writes the token root-only to
-`/etc/slack-metrics/token` and immediately runs the count once, so an invalid
-token fails the playbook rather than the next daily run:
+The role writes the token root-only to `/etc/slack-metrics/token` and
+immediately runs the count once, so an invalid token fails the playbook rather
+than the next daily run:
 
 ```bash
 ansible-playbook playbook.yml --tags slack_metrics
 ```
-
-To check the current value without editing:
-
-```bash
-ansible-vault view group_vars/slack_metrics/vault.yml
-```
-
-When rotating, revoke the old token from the app's **OAuth & Permissions**
-page after the new one has been deployed.
 
 #### Changing the member limit
 
@@ -506,7 +560,7 @@ $ uv run molecule converge
 $ uv run molecule verify
 ```
 
-`molecule/default/verify.yml` checks wordpress, vouchers, membres, grafana and mattermost, and lists every failing check at the end.
+`molecule/default/verify.yml` checks wordpress, vouchers, membres, grafana, mattermost and the alert sink, and lists every failing check at the end.
 
 The sections below describe how to test the services by hand, for instance to investigate a failure.
 
@@ -591,4 +645,34 @@ On a Molecule/dev environment, Google OAuth is disabled, so login falls back to 
 The "Slack" dashboard component needs the `slack_metrics` play to have run on `srv1`
 (`molecule verify` checks it through `verify/slack_metrics.yml`); its token
 and member limit are documented in [Slack member count](#slack-member-count).
+
+#### Alerting
+
+On a Molecule/dev environment, the [notifications](#notifications) meant for
+Slack go to the alert sink on the grafana VM (`srv1`), which answers like
+Slack's `chat.postMessage`, records each call as one JSON line and lists them
+on GET:
+
+```bash
+$ uv run molecule login --host srv1
+srv1$ curl -s http://localhost:8181/ | jq '{time, channel: .payload.channel, text: .payload.text, answer}'
+```
+
+Messages to `#comité-informatique` are alerts, those to
+`#comité-informatique-bots` information, see [Notifications](#notifications).
+The sink only accepts the development token, `alert_sink_token` in
+`group_vars/all/vars.yml`, and reads requests the way Slack does: the body as
+JSON only with `Content-Type: application/json`, as a form otherwise, and the
+token from the `Authorization` header or a form field, never from JSON. It
+answers a missing or wrong token, channel or text with Slack's own errors
+(`not_authed`, `invalid_auth`, `channel_not_found`, `no_text`,
+`invalid_arguments`), recorded under `answer`. Anything speaking to Slack's
+API can be pointed at it, for instance:
+
+```bash
+srv1$ curl -H 'Authorization: Bearer xoxb-alert-sink-development-token' \
+    -H 'Content-Type: application/json; charset=utf-8' \
+    -d '{"channel": "#comité-informatique", "text": "hello"}' \
+    http://localhost:8181/api/chat.postMessage
+```
 
