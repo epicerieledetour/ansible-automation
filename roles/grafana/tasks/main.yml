@@ -83,6 +83,16 @@
         mode: u=rw,g=r,o=r
       notify: loki changed
 
+    # Pigsty's repository isn't pinned, and also carries loki: whichever of
+    # Grafana's or Pigsty's builds has the highest version gets installed.
+    # Pigsty's unit takes its config from this file, Grafana's ignores it
+    - name: Copy loki flags
+      ansible.builtin.copy:
+        src: loki-default
+        dest: /etc/default/loki
+        mode: u=r,g=r,o=r
+      notify: loki changed
+
     - name: Start loki
       ansible.builtin.systemd:
         name: loki
@@ -95,11 +105,57 @@
       tags: ["prometheus"]
       block:
 
-        - name: Install prometheus
+        # Debian's Prometheus is too old for retention in prometheus.yml
+        # (3.11+): it comes from Pigsty's repository. See README, "Prometheus".
+        - name: Enable Pigsty repo via extrepo
+          ansible.builtin.command:
+            cmd: extrepo enable pigsty-infra
+            creates: /etc/apt/sources.list.d/extrepo_pigsty-infra.sources
+
+        # Debian ships promtool apart, Pigsty's prometheus includes it: on
+        # hosts that had Debian's prometheus, which depends on promtool,
+        # removing it makes apt switch to Pigsty's prometheus in the same
+        # transaction, never leaving prometheus uninstalled
+        # Can be removed once every host has been deployed once: then move
+        # update_cache: true to "Install prometheus", or new hosts would
+        # install Debian's prometheus from a stale apt cache
+        - name: Remove Debian's promtool
           ansible.builtin.apt:
+            pkg:
+              - promtool
+            state: absent
+            update_cache: true
+          notify: prometheus changed
+
+        # Installs Pigsty's prometheus, newer than Debian's. After the first
+        # deploy, state: latest can become present (and the noqa go): the
+        # upgrade role keeps it up to date, as for Grafana's repository
+        - name: Install prometheus
+          ansible.builtin.apt:  # noqa: package-latest
             pkg:
               - prometheus
               - prometheus-blackbox-exporter
+            state: latest
+          notify: prometheus changed
+
+        - name: Copy prometheus flags
+          ansible.builtin.copy:
+            src: prometheus-default
+            dest: /etc/default/prometheus
+            mode: u=r,g=r,o=r
+          notify: prometheus changed
+
+        # Debian's data directory, set in files/prometheus-default: already
+        # there on hosts that had Debian's package, made here on new ones
+        # rather than left to Prometheus, as it isn't Pigsty's default
+        # The debian package takes care of this, but not the Pigsty one.
+        - name: Make prometheus data directory
+          ansible.builtin.file:
+            path: /var/lib/prometheus/metrics2
+            state: directory
+            owner: prometheus
+            group: prometheus
+            mode: u=rwx,g=rx,o=rx
 
         - name: Instanciate prometheus config
           ansible.builtin.template:
@@ -128,6 +184,30 @@
             name: prometheus
             enabled: true
             state: started
+
+    # Pigsty's packages don't restart their service when upgraded or replaced,
+    # here or by the upgrade role: restart them once their running binary is
+    # replaced. Prometheus always comes from Pigsty, loki may. Reload units
+    # first: a switch between Grafana's and Pigsty's loki also swaps its unit,
+    # and Grafana's package doesn't reload systemd.
+    - name: Restart services whose binary was upgraded
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          pid=$(systemctl show --property MainPID --value {{ item }})
+          if [ "$pid" != 0 ] \
+            && readlink "/proc/$pid/exe" | grep -q ' (deleted)$'; then
+            systemctl daemon-reload
+            systemctl restart {{ item }}
+            echo restarted
+          fi
+        executable: /bin/bash
+      loop:
+        - loki
+        - prometheus
+      register: grafana_upgrade_restart
+      changed_when: "'restarted' in grafana_upgrade_restart.stdout"
+      tags: ["prometheus"]
 
     # Grafana is reached by the webservers' caddy reverse proxy, loki by every
     # server's alloy. Prometheus is only needed locally by grafana, but opened
