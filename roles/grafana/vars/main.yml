@@ -1,27 +1,27 @@
 ---
 grafana_url: grafana.epicerieledetour.org
 
-blackbox_dev_webserver_url: "https://{{ hostvars[groups['webservers'] | first].wireguard_address }}"
-blackbox_dev_mattermost_url: "https://{{ hostvars[groups['mattermost'] | first].wireguard_address }}"
+grafana_blackbox_dev_webserver_url: "https://{{ hostvars[groups['webservers'] | first].wireguard_address }}"
+grafana_blackbox_dev_mattermost_url: "https://{{ hostvars[groups['mattermost'] | first].wireguard_address }}"
 
-blackbox_probe_targets_dev:
+grafana_blackbox_probe_targets_dev:
   - service: Grafana
     hostname: grafana.localhost
-    url: "{{ blackbox_dev_webserver_url }}"
+    url: "{{ grafana_blackbox_dev_webserver_url }}"
   - service: Membres
     hostname: membres.localhost
-    url: "{{ blackbox_dev_webserver_url }}"
+    url: "{{ grafana_blackbox_dev_webserver_url }}"
   - service: WordPress
     hostname: wordpress.localhost
-    url: "{{ blackbox_dev_webserver_url }}"
+    url: "{{ grafana_blackbox_dev_webserver_url }}"
   - service: Vouchers
     hostname: vouchers.localhost
-    url: "{{ blackbox_dev_webserver_url }}"
+    url: "{{ grafana_blackbox_dev_webserver_url }}"
   - service: Mattermost
     hostname: chat.localhost
-    url: "{{ blackbox_dev_mattermost_url }}"
+    url: "{{ grafana_blackbox_dev_mattermost_url }}"
 
-blackbox_probe_targets_prod:
+grafana_blackbox_probe_targets_prod:
   - service: Grafana
     hostname: grafana.epicerieledetour.org
     url: https://grafana.epicerieledetour.org
@@ -38,4 +38,26 @@ blackbox_probe_targets_prod:
     hostname: chat.batiment7.org
     url: https://chat.batiment7.org
 
-blackbox_probe_targets: "{{ blackbox_probe_targets_dev if deployment_is_dev | bool else blackbox_probe_targets_prod }}"
+grafana_blackbox_probe_targets: "{{ grafana_blackbox_probe_targets_dev if deployment_is_dev | bool else grafana_blackbox_probe_targets_prod }}"
+
+# Web applications that the blackbox_availability job also probes every minute,
+# keyed by their service name in grafana_blackbox_probe_targets, which gives
+# their URL and hostname. A 200 alone passes on a maintenance page or a
+# WordPress white screen, so the response body must also match `expect`, a
+# regular expression. `path` is appended to the target URL.
+#
+# If you change the page that holds a marker, change it here too:
+# molecule/default/verify/blackbox.yml fails until both agree.
+#
+# Grafana and Mattermost are deliberately absent: grafana is the monitoring
+# tool itself, and the production mattermost is stopped until the import.
+grafana_availability_checks:
+  Membres:
+    # members.json is regenerated periodically: this tells that the file is
+    # readable, not that it is up to date.
+    expect: '"hours_in_bank"'
+    path: /members.json
+  WordPress:
+    expect: "<title>[^<]*Épicerie Le Détour"
+  Vouchers:
+    expect: "<title>Bons solidaires</title>"

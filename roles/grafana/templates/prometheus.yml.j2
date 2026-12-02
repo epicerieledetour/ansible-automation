@@ -26,11 +26,35 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-{% for target in blackbox_probe_targets %}
+{% for target in grafana_blackbox_probe_targets %}
       - targets: ["{{ target.url }}"]
         labels:
           service: "{{ target.service }}"
           hostname: "{{ target.hostname }}"
+{% endfor %}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [hostname]
+        target_label: __param_hostname
+      - source_labels: [hostname]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  - job_name: blackbox_availability
+    # Every 60s rather than the 5m of the certificate job: an outage should
+    # show up within a minute. Each wordpress probe triggers a full PHP render
+    # with a database round trip, which is what this interval costs.
+    scrape_interval: 60s
+    metrics_path: /probe
+    static_configs:
+{% for target in grafana_blackbox_probe_targets if target.service in grafana_availability_checks %}
+      - targets: ["{{ target.url ~ grafana_availability_checks[target.service].path | default('') }}"]
+        labels:
+          service: "{{ target.service }}"
+          hostname: "{{ target.hostname }}"
+          __param_module: "{{ target.service | lower }}"
 {% endfor %}
     relabel_configs:
       - source_labels: [__address__]
