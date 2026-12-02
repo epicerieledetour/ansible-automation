@@ -41,13 +41,11 @@ scrape_configs:
     scrape_interval: 60s
     metrics_path: /probe
     static_configs:
-{% for target in grafana_availability_targets %}
-{% set availability_hostname = target.hostname_dev if deployment_is_dev | bool else target.hostname_prod %}
-{% set availability_url = (grafana_blackbox_dev_webserver_url if deployment_is_dev | bool else 'https://' ~ availability_hostname) ~ target.path %}
-      - targets: ["{{ availability_url }}"]
+{% for target in grafana_blackbox_probe_targets if target.service in grafana_availability_checks %}
+      - targets: ["{{ target.url ~ grafana_availability_checks[target.service].path | default('') }}"]
         labels:
           service: "{{ target.service }}"
-          hostname: "{{ availability_hostname }}"
+          hostname: "{{ target.hostname }}"
           __param_module: "{{ target.service | lower }}"
 {% endfor %}
     relabel_configs:

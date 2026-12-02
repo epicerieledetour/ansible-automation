@@ -12,9 +12,9 @@ modules:
       tls_config:
         insecure_skip_verify: true
 {% endif %}
-{% for target in grafana_availability_targets %}
+{% for service, check in grafana_availability_checks.items() %}
 
-  {{ target.service | lower }}:
+  {{ service | lower }}:
     prober: http
     timeout: 10s
     http:
@@ -24,7 +24,7 @@ modules:
       # The marker expected in the body: this is what separates "the server
       # answers" from "the application works".
       fail_if_body_not_matches_regexp:
-        - {{ target.expect | to_json }}
+        - {{ check.expect | to_json }}
 {% if deployment_is_dev | bool %}
       tls_config:
         insecure_skip_verify: true

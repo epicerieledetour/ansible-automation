@@ -51,6 +51,21 @@
         fail_msg: "Failing checks: {{ verify_failures }}"
         success_msg: "All web services verified"
 
+- name: Verify monitoring
+  hosts: grafana
+  gather_facts: false
+  vars:
+    verify_failures: []
+  tasks:
+    - name: Verify blackbox probes
+      ansible.builtin.include_tasks: verify/blackbox.yml
+
+    - name: Report
+      ansible.builtin.assert:
+        that: verify_failures | length == 0
+        fail_msg: "Failing checks: {{ verify_failures }}"
+        success_msg: "Monitoring verified"
+
 - name: Verify mattermost
   hosts: mattermost
   gather_facts: false
