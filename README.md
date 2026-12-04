@@ -215,7 +215,7 @@ notification_settings:
 ```
 
 grafana-server gets the token as a systemd credential, from the root-only
-`/etc/grafana/slack-token`, which the contact points read with `$__file{}`.
+`/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
 **No alert rule uses the contact points yet, and borgmatic doesn't notify
 yet.**
 
