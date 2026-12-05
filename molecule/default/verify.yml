@@ -6,16 +6,6 @@
 # Each verify/<service>.yml records its failure in verify_failures instead of
 # aborting, so a single run reports every broken service.
 
-# The group_vars linked into Molecule's inventory default to production: the
-# Slack URL and token would resolve to the real ones. Mirrors converge.yml.
-- name: Setup dev environment
-  hosts: all
-  gather_facts: false
-  tasks:
-    - name: "Set deployment_is_dev to true"
-      ansible.builtin.set_fact:
-        deployment_is_dev: true
-
 - name: Verify data proxies
   hosts: dataproxies
   gather_facts: false

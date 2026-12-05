@@ -1,8 +1,10 @@
 ---
 # Checked from the grafana host, where the alert sink stands in for Slack in
 # development: it answers like Slack's chat.postMessage and records what it
-# receives. Posts to localhost: slack_post_message_url needs the wireguard
-# address, from the host_vars that Molecule's inventory doesn't link.
+# receives. Uses the sink's own variables only: verify doesn't set
+# deployment_is_dev, so the senders' slack_post_message_url and slack_token
+# resolve to the real Slack here. Posts to localhost, as alert_sink_url needs
+# the wireguard address, from the host_vars that Molecule doesn't link.
 - name: Alert sink
   vars:
     _sink: "http://localhost:{{ alert_sink_port }}/api/chat.postMessage"
@@ -19,7 +21,7 @@
         url: "{{ _sink }}"
         method: POST
         headers:
-          Authorization: "Bearer {{ slack_token }}"
+          Authorization: "Bearer {{ alert_sink_token }}"
         body_format: json
         body:
           channel: "{{ slack_alerts_channel }}"
