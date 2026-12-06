@@ -1,0 +1,55 @@
+---
+# Deployed by the grafana role in development only: a rule per Slack contact
+# point, always firing, so that molecule verify sees Grafana's notifications
+# reach the alert sink, see molecule/default/verify/alert_sink.yml.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Molecule notification check
+    folder: Molecule
+    interval: 10s
+    rules:
+      - uid: molecule-check-alerts
+        title: Molecule notification check, comité-informatique
+        condition: B
+        data: &always_firing
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: vector(1)
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        # Fires even when prometheus doesn't answer yet: what is checked is
+        # the notification, not the query
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: Always firing in Molecule, to check the comité-informatique contact point
+        notification_settings:
+          receiver: comité-informatique
+
+      - uid: molecule-check-info
+        title: Molecule notification check, comité-informatique-bots
+        condition: B
+        data: *always_firing
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: Always firing in Molecule, to check the comité-informatique-bots contact point
+        notification_settings:
+          receiver: comité-informatique-bots

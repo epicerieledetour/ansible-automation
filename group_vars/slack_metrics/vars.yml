@@ -1,3 +1,5 @@
 ---
-# Bot token (xoxb-) of the "member count" Slack app, scope users:read only
-slack_metrics_token: "{{ vault_slack_metrics_token }}"
+# Bot token (xoxb-) of Le Détour's Slack app, the one the notifications use
+# too, see slack_token in group_vars/all/vars.yml. The real token even in
+# development, since the count reads the real workspace.
+slack_metrics_token: "{{ vault_slack_token }}"

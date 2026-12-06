@@ -1,0 +1,55 @@
+---
+# Development only: a tiny HTTP server standing in for Slack's
+# chat.postMessage. Senders post their notifications to it instead of Slack,
+# through slack_post_message_url in group_vars/all/vars.yml.
+# Read what it received with: curl http://<grafana host>:{{ alert_sink_port }}/
+- name: Alert sink
+  become: true
+  block:
+    - name: Install the alert sink
+      ansible.builtin.copy:
+        src: alert-sink.py
+        dest: /usr/local/bin/alert-sink
+        mode: "0755"
+      notify: alert sink changed
+
+    # The token is a public fake, alert_sink_token, but kept the way a real
+    # Slack token should be: root-only, handed to the service as a credential
+    - name: Make the alert sink's /etc directory
+      ansible.builtin.file:
+        path: /etc/alert-sink
+        state: directory
+        mode: "0700"
+
+    - name: Instanciate the token the alert sink accepts
+      ansible.builtin.copy:
+        content: "{{ alert_sink_token }}"
+        dest: /etc/alert-sink/token
+        mode: "0400"
+      no_log: true
+      notify: alert sink changed
+
+    - name: Instanciate the alert sink systemd service
+      ansible.builtin.template:
+        src: alert-sink.service.j2
+        dest: /etc/systemd/system/alert-sink.service
+        mode: "0644"
+      notify:
+        - systemd changed
+        - alert sink changed
+
+    - name: Force handlers to run immediately
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start the alert sink
+      ansible.builtin.systemd:
+        name: alert-sink
+        enabled: true
+        state: started
+
+    - name: Open the alert sink port on the wireguard network
+      community.general.ufw:
+        rule: allow
+        port: "{{ alert_sink_port }}"
+        proto: tcp
+        from_ip: 192.168.211.0/24

@@ -101,3 +101,18 @@
         that: verify_failures | length == 0
         fail_msg: "Failing checks: {{ verify_failures }}"
         success_msg: "Slack metrics verified"
+
+- name: Verify the alert sink
+  hosts: grafana
+  gather_facts: false
+  vars:
+    verify_failures: []
+  tasks:
+    - name: Verify the alert sink
+      ansible.builtin.include_tasks: verify/alert_sink.yml
+
+    - name: Report
+      ansible.builtin.assert:
+        that: verify_failures | length == 0
+        fail_msg: "Failing checks: {{ verify_failures }}"
+        success_msg: "Alert sink verified"

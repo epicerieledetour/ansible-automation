@@ -43,6 +43,45 @@
         directory_mode: u=rwx,g=rx,o=rx
       notify: grafana changed
 
+    # Slack contact points. The token reaches grafana-server as a systemd
+    # credential, see grafana-server-slack-token.conf below: the provisioning
+    # file only references it. Kept out of /etc/grafana, whose files the
+    # grafana package makes root:grafana 0640 at every install and upgrade.
+    - name: Make the directory of grafana-server's Slack token
+      ansible.builtin.file:
+        path: /etc/grafana-slack
+        state: directory
+        mode: u=rwx,g=,o=
+
+    - name: Instanciate the Slack token for grafana-server
+      ansible.builtin.copy:
+        content: "{{ slack_token }}"
+        dest: /etc/grafana-slack/token
+        owner: root
+        group: root
+        mode: u=r,g=,o=
+      no_log: true
+      notify: grafana changed
+
+    - name: Instanciate the Slack contact points
+      ansible.builtin.template:
+        src: slack-contact-points.yml.j2
+        dest: /etc/grafana/provisioning/alerting/slack-contact-points.yml
+        owner: root
+        group: grafana
+        mode: u=rw,g=r
+      notify: grafana changed
+
+    - name: Copy the always firing alert rules checked by molecule verify
+      ansible.builtin.copy:
+        src: molecule-alert-rules.yml
+        dest: /etc/grafana/provisioning/alerting/molecule-alert-rules.yml
+        owner: root
+        group: grafana
+        mode: u=rw,g=r
+      when: deployment_is_dev | bool
+      notify: grafana changed
+
     - name: Make grafana-server systemd override directory
       ansible.builtin.file:
         path: /etc/systemd/system/grafana-server.service.d
@@ -54,6 +93,15 @@
         src: grafana-server-memory.conf
         dest: /etc/systemd/system/grafana-server.service.d/memory.conf
         mode: u=rw,g=r,o=r
+      notify:
+        - systemd changed
+        - grafana changed
+
+    - name: Hand the Slack token to grafana-server
+      ansible.builtin.copy:
+        src: grafana-server-slack-token.conf
+        dest: /etc/systemd/system/grafana-server.service.d/slack-token.conf
+        mode: u=r,g=r,o=r
       notify:
         - systemd changed
         - grafana changed
