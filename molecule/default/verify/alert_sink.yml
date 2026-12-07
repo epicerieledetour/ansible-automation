@@ -10,7 +10,8 @@
     _sink: "http://localhost:{{ alert_sink_port }}/api/chat.postMessage"
   block:
     # The sink's log is never cleared: a text of its own lets this run find
-    # its entry. set_fact fixes it once, a vars: entry would be re-evaluated,
+    # its entry, whose time then tells this run's notifications from older
+    # ones. set_fact fixes it once, a vars: entry would be re-evaluated,
     # and so get a new timestamp, at each use.
     - name: "Alert sink: pick this run's message"
       ansible.builtin.set_fact:
@@ -90,14 +91,23 @@
           {{ _entries | length }} entries for '{{ _alert_sink_text }}':
           {{ _entries | to_json | truncate(300) }}
 
+    - name: "Alert sink: note when the sink recorded this run's post"
+      ansible.builtin.set_fact:
+        _alert_sink_since: >-
+          {{ (_alert_sink_log.content.splitlines()
+          | select('search', _alert_sink_text | regex_escape)
+          | map('from_json') | first).time }}
+
     - name: "Alert sink: the sink kept the token out of its log"
       ansible.builtin.assert:
         that: alert_sink_token not in _alert_sink_log.content
         fail_msg: "The sink's log contains its token"
 
     # Grafana's contact points, through the always firing rules of
-    # roles/grafana/files/molecule-alert-rules.yml: evaluated every 10 s, then
-    # notified once Grafana's group wait, 30 s by default, is over
+    # roles/grafana/files/molecule-alert-rules.yml: notified again every
+    # minute. Only the notifications recorded after this run's post count, so
+    # that older ones can't hide contact points broken since. The sink's times
+    # are all ISO 8601 in UTC, so they compare as strings.
     - name: "Alert sink: wait for Grafana's notifications"
       ansible.builtin.uri:
         url: "http://localhost:{{ alert_sink_port }}/"
@@ -107,7 +117,8 @@
       until: >-
         (_alert_sink_grafana.content | default('')).splitlines()
         | select('search', 'Molecule notification check') | map('from_json')
-        | selectattr('answer.ok') | map(attribute='payload.channel')
+        | selectattr('time', 'gt', _alert_sink_since) | selectattr('answer.ok')
+        | map(attribute='payload.channel')
         | intersect([slack_alerts_channel, slack_info_channel]) | length == 2
       retries: 18
       delay: 10
@@ -117,15 +128,17 @@
         _channels: >-
           {{ (_alert_sink_grafana.content | default('')).splitlines()
           | select('search', 'Molecule notification check') | map('from_json')
-          | selectattr('answer.ok') | map(attribute='payload.channel')
+          | selectattr('time', 'gt', _alert_sink_since) | selectattr('answer.ok')
+          | map(attribute='payload.channel')
           | unique | list }}
       ansible.builtin.assert:
         that:
           - slack_alerts_channel in _channels
           - slack_info_channel in _channels
         fail_msg: >-
-          Grafana's Molecule notification check reached the sink, accepted,
-          for {{ _channels }} only, see journalctl -u grafana-server
+          Since {{ _alert_sink_since }}, Grafana's Molecule notification
+          check reached the sink, accepted, for {{ _channels }} only, see
+          journalctl -u grafana-server
 
   rescue:
     - name: "Alert sink: record failure"

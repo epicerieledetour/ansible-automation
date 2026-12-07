@@ -41,6 +41,12 @@ groups:
           summary: Always firing in Molecule, to check the comité-informatique contact point
         notification_settings:
           receiver: comité-informatique
+          # Posted again every minute, instead of every 4 h by default, so
+          # that each verify sees a notification sent with the current
+          # contact points, even when a converge restarted nothing
+          group_wait: 10s
+          group_interval: 10s
+          repeat_interval: 1m
 
       - uid: molecule-check-info
         title: Molecule notification check, comité-informatique-bots
@@ -53,3 +59,6 @@ groups:
           summary: Always firing in Molecule, to check the comité-informatique-bots contact point
         notification_settings:
           receiver: comité-informatique-bots
+          group_wait: 10s
+          group_interval: 10s
+          repeat_interval: 1m
