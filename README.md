@@ -216,7 +216,12 @@ notification_settings:
 
 grafana-server gets the token as a systemd credential, from the root-only
 `/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
-No alert rule uses the Grafana contact points yet.
+Two alert rules use them so far, in
+`roles/grafana/files/grafana/provisioning/alerting/`: `borg-backup-freshness.yml`
+notifies `comité-informatique-bots` when a backup is more than 24 hours old,
+and `webapp-availability.yml` notifies `comité-informatique` when a web
+application has failed its availability probe for more than 5 minutes, and
+again once it is back.
 
 Borgmatic posts one summary per run to the information channel, with the
 token in the root-only `/etc/borgmatic.d/slack-token`. Its hooks, in
