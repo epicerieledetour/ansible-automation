@@ -216,7 +216,14 @@ notification_settings:
 
 grafana-server gets the token as a systemd credential, from the root-only
 `/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
-No alert rule uses the Grafana contact points yet.
+The alert rules are provisioned from
+`roles/grafana/files/grafana/provisioning/alerting/`, and all notify
+`comité-informatique-bots`:
+
+| rule | fires when |
+|---|---|
+| Borg backup missing or stale | a repository's last archive is more than 24 hours old |
+| SSL certificate expiring soon | a site's certificate, as probed by the blackbox exporter, expires in less than 15 days (Caddy renews them 30 days ahead); repeated once a day |
 
 Borgmatic posts one summary per run to the information channel, with the
 token in the root-only `/etc/borgmatic.d/slack-token`. Its hooks, in

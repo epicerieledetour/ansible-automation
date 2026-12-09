@@ -1,0 +1,64 @@
+---
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: SSL certificate expiry
+    folder: Certificates
+    interval: 1m
+    rules:
+      # Caddy renews a certificate when a third of its lifetime is left, 30 days
+      # for Let's Encrypt's 90-day ones: 15 days left means its renewal has been
+      # failing for two weeks. Keep the threshold under Caddy's renewal window
+      # if certificate lifetimes shrink.
+      #
+      # In Molecule, Caddy's local_certs issues 12-hour certificates: this rule
+      # always fires there, which molecule/default/verify/ssl_certificate_expiry.yml
+      # checks.
+      - uid: ssl-certificate-expiring
+        title: SSL certificate expiring soon
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # Days left, per probed site. last_over_time keeps the last known
+              # expiry while a probe fails, which emits no certificate metric:
+              # otherwise each failed probe would resolve the alert, and the
+              # next one fire it again. Only the blackbox job: the
+              # blackbox_availability one probes the same sites.
+              expr: >-
+                (last_over_time(probe_ssl_earliest_cert_expiry{job="blackbox"}[1d])
+                - time()) / 86400
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [15] # days
+        # No certificate at all means the blackbox exporter or Prometheus is
+        # down: say so rather than staying silent
+        noDataState: NoData
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: >-
+            SSL certificate of {{ $labels.service }} ({{ $labels.instance }})
+            expires in {{ printf "%.1f" $values.A.Value }} days
+          description: >-
+            The certificate served for {{ $labels.instance }} expires in less
+            than 15 days, so Caddy has failed to renew it: see
+            journalctl -u caddy on its webserver.
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: comité-informatique-bots
+          repeat_interval: 24h # Once a day while it lasts, rather than Grafana's 4 hours
