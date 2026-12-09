@@ -8,7 +8,20 @@ repositories:
       label: {{ dest }}-{{ borgmatic_snippet_name }}
 {% endfor %}
 
+# The Slack summary's records, see roles/borgmatic/files/borgmatic-slack-notify.py
+before_backup:
+    - /usr/local/sbin/borgmatic-slack-notify.py started {configuration_filename} {repository}
 after_backup:
     - /usr/local/sbin/borg-repository-metrics.py success {repository}
+    - /usr/local/sbin/borgmatic-slack-notify.py succeeded {configuration_filename} {repository}
 on_error:
     - /usr/local/sbin/borg-repository-metrics.py failure {repository}
+    - /usr/local/sbin/borgmatic-slack-notify.py failed {configuration_filename} {repository}
+
+{# One summary per run: only one configuration may begin and report #}
+{% if borgmatic_snippet_name == 'system' %}
+before_everything:
+    - /usr/local/sbin/borgmatic-slack-notify.py begin
+after_everything:
+    - /usr/local/sbin/borgmatic-slack-notify.py report
+{% endif %}

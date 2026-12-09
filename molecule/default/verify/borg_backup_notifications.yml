@@ -1,0 +1,104 @@
+---
+# Checked from each backup source: plays a borgmatic run through the hooks of
+# borgmatic_config.yaml.j2, then reads the alert sink on the grafana host,
+# where converge pointed borgmatic's Slack URL. The repositories are made up:
+# no borg command runs. The run's configuration name is unique, so this run
+# finds its own summary in the sink's log, which is never cleared.
+- name: Borg backup notifications
+  become: true
+  vars:
+    _notify: /usr/local/sbin/borgmatic-slack-notify.py
+  block:
+    - name: "Borg backup notifications: pick this run's configuration"
+      ansible.builtin.set_fact:
+        _borg_notify_backup: "molecule-verify-{{ inventory_hostname }}-{{ now(utc=true, fmt='%Y%m%dT%H%M%S%f') }}"
+
+    - name: "Borg backup notifications: the system configuration runs the hooks"
+      vars:
+        _config: "{{ (_borg_system_config.content | b64decode) }}"
+      block:
+        - name: "Borg backup notifications: read the system configuration"
+          ansible.builtin.slurp:
+            src: /etc/borgmatic.d/system.yaml
+          register: _borg_system_config
+
+        - name: "Borg backup notifications: check the hooks"
+          ansible.builtin.assert:
+            that:
+              - (_notify ~ ' begin') in _config
+              - (_notify ~ ' started {configuration_filename} {repository}') in _config
+              - (_notify ~ ' succeeded {configuration_filename} {repository}') in _config
+              - (_notify ~ ' failed {configuration_filename} {repository}') in _config
+              - (_notify ~ ' report') in _config
+            fail_msg: "/etc/borgmatic.d/system.yaml lacks a hook of {{ _notify }}"
+
+    # ok succeeds. silent fails in a create, which on_error doesn't name when
+    # another repository fails after it. late fails after its create
+    # succeeded, in a check for example.
+    - name: "Borg backup notifications: play a run"
+      ansible.builtin.command:
+        argv: "{{ [_notify] + item }}"
+      loop:
+        - [begin]
+        - [started, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@ok.example/./b.borg]
+        - [succeeded, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@ok.example/./b.borg]
+        - [started, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@silent.example/./b.borg]
+        - [started, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@late.example/./b.borg]
+        - [succeeded, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@late.example/./b.borg]
+        - [failed, "/etc/borgmatic.d/{{ _borg_notify_backup }}.yaml", ssh://borg@late.example/./b.borg]
+        - [report]
+      register: _borg_notify_run
+      changed_when: true
+
+    - name: "Borg backup notifications: the script reported no error"
+      ansible.builtin.assert:
+        that: _borg_notify_run.results | map(attribute='stderr') | select | list | length == 0
+        fail_msg: "{{ _borg_notify_run.results | map(attribute='stderr') | select | list }}"
+
+    - name: "Borg backup notifications: read the sink"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ alert_sink_port }}/"
+        return_content: true
+      register: _borg_notify_sink
+      delegate_to: "{{ groups['grafana'] | first }}"
+
+    - name: "Borg backup notifications: the sink got the summary"
+      vars:
+        _entries: >-
+          {{ _borg_notify_sink.content.splitlines()
+          | select('search', _borg_notify_backup | regex_escape)
+          | map('from_json') | list }}
+        _expected: |-
+          Successful backups:
+          - {{ _borg_notify_backup }} -> ok.example
+          Failed backups:
+          - {{ _borg_notify_backup }} -> late.example
+          - {{ _borg_notify_backup }} -> silent.example
+      ansible.builtin.assert:
+        that:
+          - _entries | length == 1
+          - _entries[0].answer.ok
+          - _entries[0].payload.channel == slack_info_channel
+          - _entries[0].payload.text.startswith('Borg backup run completed with failures')
+          - _expected in _entries[0].payload.text
+        fail_msg: >-
+          The sink recorded {{ _entries | length }} summaries for
+          {{ _borg_notify_backup }}: {{ _entries | to_json | truncate(600) }}
+
+    - name: "Borg backup notifications: look for unsent summaries"
+      ansible.builtin.stat:
+        path: /var/lib/borgmatic-slack-notify/unsent.json
+      register: _borg_notify_unsent
+
+    - name: "Borg backup notifications: no summary is left unsent"
+      ansible.builtin.assert:
+        that: not _borg_notify_unsent.stat.exists
+        fail_msg: /var/lib/borgmatic-slack-notify/unsent.json holds summaries Slack didn't get
+
+  rescue:
+    - name: "Borg backup notifications: record failure"
+      ansible.builtin.set_fact:
+        verify_failures: >-
+          {{ verify_failures
+          + [inventory_hostname ~ ' borg backup notifications: '
+          ~ (ansible_failed_result.msg | default('failed'))] }}
