@@ -263,7 +263,7 @@
         "colorMode": "background",
         "graphMode": "none",
         "justifyMode": "auto",
-        "orientation": "vertical",
+        "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1138,6 +1138,10 @@
                     }
                   ]
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
               }
             ]
           },
@@ -1178,6 +1182,46 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Backup Set"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Store"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 65
               }
             ]
           }
@@ -1276,12 +1320,12 @@
               "backup_set 2": true
             },
             "indexByName": {
-              "backup_set 3": 1,
-              "source 3": 2,
-              "store 3": 3,
-              "Value #A": 4,
-              "Value #B": 5,
-              "Value #C": 6
+              "backup_set 3": 0,
+              "Value #C": 1,
+              "Value #B": 2,
+              "source 3": 3,
+              "store 3": 4,
+              "Value #A": 5
             },
             "renameByName": {
               "backup_set 3": "Backup Set",
@@ -1360,7 +1404,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Days since last upgrade"
+                "value": "Age (days)"
               },
               {
                 "id": "mappings",
@@ -1407,6 +1451,22 @@
                     }
                   ]
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Server"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
               }
             ]
           }
@@ -1480,7 +1540,9 @@
               "job 2": true
             },
             "indexByName": {
-              "host": 0
+              "host": 0,
+              "Value #A": 1,
+              "Value #B": 2
             },
             "renameByName": {
               "host": "Server",
@@ -1651,6 +1713,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 90
               }
             ]
           },
@@ -1683,6 +1749,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 70
               }
             ]
           }
@@ -1788,12 +1858,12 @@
               "service 3": true
             },
             "indexByName": {
-              "service": 1,
-              "hostname": 2,
-              "Value #A": 3,
-              "Value #B": 4,
-              "Value #C": 5,
-              "Value #D": 6
+              "hostname": 0,
+              "Value #C": 1,
+              "Value #B": 2,
+              "service": 3,
+              "Value #A": 4,
+              "Value #D": 5
             },
             "renameByName": {
               "service": "Service",
