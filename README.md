@@ -215,16 +215,21 @@ notification_settings:
 ```
 
 grafana-server gets the token as a systemd credential, from the root-only
-`/etc/grafana/slack-token`, which the contact points read with `$__file{}`.
-The borgmatic role gives each backup source a root-only Slack token. Borgmatic
-records successful and failed repository backups through `after_backup` and
-`on_error`, then the unique `system` configuration uses `after_everything` to
-send one summary per host run to the information channel. The summary can
-include partial successes and failures. The global hooks live only in the
-`system` configuration to avoid sending duplicate summaries; a targeted run
-using another config does not send one. Slack delivery errors are logged
-without changing the backup result. No alert rule uses the Grafana contact
-points yet.
+`/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
+No alert rule uses the Grafana contact points yet.
+
+Borgmatic posts one summary per run to the information channel, with the
+token in the root-only `/etc/borgmatic.d/slack-token`. Its hooks, in
+`roles/borgmatic_snippet/templates/borgmatic_config.yaml.j2`, call
+`/usr/local/sbin/borgmatic-slack-notify.py`. Each configuration records the
+backup of each repository when it starts, when it succeeds and when it fails.
+Only the `system` configuration starts a run's records and sends the summary,
+so a run sends one summary. A run limited to another configuration, with
+`--config`, sends none. A repository that started and did not succeed is
+reported as failed. If Slack does not accept a summary, the script logs the
+error and keeps the summary in `/var/lib/borgmatic-slack-notify/unsent.json`.
+The next run sends it again. A notification error never changes the result of
+the backup.
 
 On a Molecule/dev environment no notification reaches Slack: the URL points at
 the `alert_sink` role's HTTP server on the grafana host, and the token is a
