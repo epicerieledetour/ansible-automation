@@ -1,11 +1,11 @@
 {
-  "uid": "unified-a",
-  "title": "Exemple A · Rangées par thème",
-  "description": "Les tableaux approuvés l'un sous l'autre, chacun dans sa rangée, à leur taille d'origine.",
+  "uid": "unified",
+  "title": "Écran unique (mur de supervision)",
+  "description": "Tout sur un seul écran, sans défilement, pour une télé ou un écran dédié : l'état général en haut, les détails plus petits en dessous.",
   "tags": [
-    "exemple-unifié"
+    "overview"
   ],
-  "editable": true,
+  "editable": false,
   "graphTooltip": 0,
   "schemaVersion": 41,
   "time": {
@@ -34,19 +34,6 @@
     ]
   },
   "panels": [
-    {
-      "type": "row",
-      "title": "Santé des serveurs",
-      "collapsed": false,
-      "id": 1,
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
     {
       "type": "stat",
       "title": "État des serveurs",
@@ -124,13 +111,360 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 2,
+      "id": 1,
       "gridPos": {
         "x": 0,
-        "y": 1,
-        "w": 12,
-        "h": 8
+        "y": 0,
+        "w": 6,
+        "h": 7
       }
+    },
+    {
+      "type": "stat",
+      "title": "État des applications",
+      "description": "1 si le sondage HTTPS a abouti et si la page servie contient le marqueur attendu, 0 sinon. « Inconnu » signale que Prometheus n'a pas pu interroger le sondeur : l'état de l'application n'est alors pas connu, ce qui n'est pas la même chose qu'une panne.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "probe_success{job=\"blackbox_availability\"} or ((up{job=\"blackbox_availability\"} == 0) - 1)",
+          "instant": true,
+          "interval": "",
+          "legendFormat": "{{service}}",
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "-1": {
+                  "color": "dark-orange",
+                  "index": 2,
+                  "text": "Inconnu"
+                },
+                "0": {
+                  "color": "dark-red",
+                  "index": 1,
+                  "text": "Hors service"
+                },
+                "1": {
+                  "color": "dark-green",
+                  "index": 0,
+                  "text": "En service"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "links": [],
+      "pluginVersion": "13.2.4",
+      "id": 2,
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 7,
+        "h": 7
+      }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "ERROR",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 604800
+              },
+              {
+                "color": "green",
+                "value": 2592000
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 0,
+        "w": 7,
+        "h": 7
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "editorMode": "code",
+          "expr": "probe_ssl_earliest_cert_expiry{job=\"blackbox\"} - time()",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Certificate expiry at a glance",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Active, non-guest, human members. The Slack for Nonprofits free Pro plan covers workspaces of 250 or fewer members.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 200
+              },
+              {
+                "color": "red",
+                "value": 250
+              }
+            ]
+          },
+          "decimals": 0,
+          "unit": "none",
+          "min": 0,
+          "max": 250
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "id": 4,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": true,
+        "showThresholdMarkers": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(slack_workspace_members{type=\"full\"})",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Slack Members",
+      "type": "gauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 5,
+      "title": "",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 5,
+        "w": 4,
+        "h": 2
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) < 90000)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) >= 90000 < 176400)",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) >= 176400)",
+          "instant": true,
+          "range": false,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "displayName": "Updated",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        }
+      },
+      "transparent": true,
+      "description": "Orange once the count is more than 25 hours old (a missed daily run), red after 49 hours (two missed runs)."
     },
     {
       "type": "stat",
@@ -215,12 +549,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 3,
+      "id": 6,
       "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 5
       }
     },
     {
@@ -305,12 +639,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 4,
+      "id": 7,
       "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 12,
-        "h": 8
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 5
       }
     },
     {
@@ -395,12 +729,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 5,
+      "id": 8,
       "gridPos": {
         "x": 12,
-        "y": 9,
-        "w": 12,
-        "h": 8
+        "y": 7,
+        "w": 6,
+        "h": 5
       }
     },
     {
@@ -467,115 +801,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 6,
+      "id": 9,
       "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "row",
-      "title": "Applications web",
-      "collapsed": false,
-      "id": 7,
-      "gridPos": {
-        "x": 0,
-        "y": 25,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "type": "stat",
-      "title": "État des applications",
-      "description": "1 si le sondage HTTPS a abouti et si la page servie contient le marqueur attendu, 0 sinon. « Inconnu » signale que Prometheus n'a pas pu interroger le sondeur : l'état de l'application n'est alors pas connu, ce qui n'est pas la même chose qu'une panne.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "probe_success{job=\"blackbox_availability\"} or ((up{job=\"blackbox_availability\"} == 0) - 1)",
-          "instant": true,
-          "interval": "",
-          "legendFormat": "{{service}}",
-          "range": false,
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [
-            {
-              "options": {
-                "-1": {
-                  "color": "dark-orange",
-                  "index": 2,
-                  "text": "Inconnu"
-                },
-                "0": {
-                  "color": "dark-red",
-                  "index": 1,
-                  "text": "Hors service"
-                },
-                "1": {
-                  "color": "dark-green",
-                  "index": 0,
-                  "text": "En service"
-                }
-              },
-              "type": "value"
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "links": [],
-      "pluginVersion": "13.2.4",
-      "id": 8,
-      "gridPos": {
-        "x": 0,
-        "y": 26,
-        "w": 12,
-        "h": 8
+        "x": 18,
+        "y": 7,
+        "w": 6,
+        "h": 5
       }
     },
     {
@@ -660,12 +891,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 9,
+      "id": 10,
       "gridPos": {
-        "x": 12,
-        "y": 26,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 12,
+        "w": 8,
+        "h": 5
       }
     },
     {
@@ -733,12 +964,12 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 10,
+      "id": 11,
       "gridPos": {
-        "x": 0,
-        "y": 34,
-        "w": 12,
-        "h": 8
+        "x": 8,
+        "y": 12,
+        "w": 8,
+        "h": 5
       }
     },
     {
@@ -818,26 +1049,13 @@
       },
       "links": [],
       "pluginVersion": "13.2.4",
-      "id": 11,
-      "gridPos": {
-        "x": 12,
-        "y": 34,
-        "w": 12,
-        "h": 8
-      }
-    },
-    {
-      "type": "row",
-      "title": "Sauvegardes et mises à jour",
-      "collapsed": false,
       "id": 12,
       "gridPos": {
-        "x": 0,
-        "y": 42,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 5
+      }
     },
     {
       "datasource": {
@@ -878,6 +1096,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 190
               }
             ]
           },
@@ -920,6 +1142,26 @@
                     }
                   ]
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null+nan",
+                      "result": {
+                        "text": "—",
+                        "color": "transparent",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -960,6 +1202,46 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Backup Set"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Store"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 65
               }
             ]
           }
@@ -967,9 +1249,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 43,
-        "w": 24,
-        "h": 18
+        "y": 17,
+        "w": 8,
+        "h": 19
       },
       "id": 13,
       "options": {
@@ -1058,12 +1340,12 @@
               "backup_set 2": true
             },
             "indexByName": {
-              "backup_set 3": 1,
-              "source 3": 2,
-              "store 3": 3,
-              "Value #A": 4,
-              "Value #B": 5,
-              "Value #C": 6
+              "backup_set 3": 0,
+              "Value #C": 1,
+              "Value #B": 2,
+              "source 3": 3,
+              "store 3": 4,
+              "Value #A": 5
             },
             "renameByName": {
               "backup_set 3": "Backup Set",
@@ -1142,7 +1424,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Days since last upgrade"
+                "value": "Age (days)"
               },
               {
                 "id": "mappings",
@@ -1189,16 +1471,32 @@
                     }
                   ]
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Server"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
               }
             ]
           }
         ]
       },
       "gridPos": {
-        "x": 0,
-        "y": 61,
-        "w": 24,
-        "h": 7
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 9
       },
       "id": 14,
       "options": {
@@ -1262,7 +1560,9 @@
               "job 2": true
             },
             "indexByName": {
-              "host": 0
+              "host": 0,
+              "Value #A": 1,
+              "Value #B": 2
             },
             "renameByName": {
               "host": "Server",
@@ -1274,101 +1574,6 @@
       ],
       "title": "Last actual package upgrade by server",
       "type": "table"
-    },
-    {
-      "type": "row",
-      "title": "Certificats SSL",
-      "collapsed": false,
-      "id": 15,
-      "gridPos": {
-        "x": 0,
-        "y": 68,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds_prometheus}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "nan",
-                "result": {
-                  "text": "ERROR",
-                  "color": "red"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "red",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 604800
-              },
-              {
-                "color": "green",
-                "value": 2592000
-              }
-            ]
-          },
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 69,
-        "w": 24,
-        "h": 8
-      },
-      "id": 16,
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "vertical",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value_and_name",
-        "wideLayout": true
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds_prometheus}"
-          },
-          "editorMode": "code",
-          "expr": "probe_ssl_earliest_cert_expiry{job=\"blackbox\"} - time()",
-          "format": "time_series",
-          "instant": true,
-          "legendFormat": "{{service}}",
-          "refId": "A"
-        }
-      ],
-      "title": "Certificate expiry at a glance",
-      "type": "stat"
     },
     {
       "datasource": {
@@ -1528,6 +1733,10 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 90
               }
             ]
           },
@@ -1560,18 +1769,22 @@
                     }
                   }
                 ]
+              },
+              {
+                "id": "custom.width",
+                "value": 70
               }
             ]
           }
         ]
       },
       "gridPos": {
-        "x": 0,
-        "y": 77,
-        "w": 24,
+        "x": 16,
+        "y": 17,
+        "w": 8,
         "h": 9
       },
-      "id": 17,
+      "id": 15,
       "options": {
         "cellHeight": "md",
         "showHeader": true,
@@ -1665,12 +1878,12 @@
               "service 3": true
             },
             "indexByName": {
-              "service": 1,
-              "hostname": 2,
-              "Value #A": 3,
-              "Value #B": 4,
-              "Value #C": 5,
-              "Value #D": 6
+              "hostname": 0,
+              "Value #C": 1,
+              "Value #B": 2,
+              "service": 3,
+              "Value #A": 4,
+              "Value #D": 5
             },
             "renameByName": {
               "service": "Service",
@@ -1686,194 +1899,6 @@
       "title": "Certificate details",
       "description": "Shows certificate expiry and HTTPS probe results. Development probes the Caddy VMs using their local hostnames; production probes the public service hostnames.",
       "type": "table"
-    },
-    {
-      "type": "row",
-      "title": "Slack",
-      "collapsed": false,
-      "id": 18,
-      "gridPos": {
-        "x": 0,
-        "y": 86,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "description": "Active, non-guest, human members. The Slack for Nonprofits free Pro plan covers workspaces of 250 or fewer members.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "orange",
-                "value": 200
-              },
-              {
-                "color": "red",
-                "value": 250
-              }
-            ]
-          },
-          "decimals": 0,
-          "unit": "none",
-          "min": 0,
-          "max": 250
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 87,
-        "w": 5,
-        "h": 6
-      },
-      "id": 19,
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": true,
-        "showThresholdMarkers": true
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(slack_workspace_members{type=\"full\"})",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "title": "Slack Members",
-      "type": "gauge"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "id": 20,
-      "title": "",
-      "type": "stat",
-      "gridPos": {
-        "x": 0,
-        "y": 93,
-        "w": 5,
-        "h": 2
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) < 90000)",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) >= 90000 < 176400)",
-          "instant": true,
-          "range": false,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"}) * 1000 and on() ((time() - max(node_textfile_mtime_seconds{file=~\".*/slack.prom\"})) >= 176400)",
-          "instant": true,
-          "range": false,
-          "refId": "C"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "dateTimeFromNow",
-          "displayName": "Updated",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "B"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byFrameRefID",
-              "options": "C"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "graphMode": "none",
-        "colorMode": "value",
-        "textMode": "value_and_name",
-        "text": {
-          "titleSize": 12,
-          "valueSize": 14
-        }
-      },
-      "transparent": true,
-      "description": "Orange once the count is more than 25 hours old (a missed daily run), red after 49 hours (two missed runs)."
     }
   ]
 }
