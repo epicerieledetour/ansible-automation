@@ -16,7 +16,7 @@ groups:
               datasourceUid: prometheus
               model:
                 editorMode: code
-                expr: ((node_filesystem_size_bytes{device="/dev/vda3"} - (node_filesystem_avail_bytes{device='/dev/vda3'})) / node_filesystem_size_bytes{device="/dev/vda3"}) * 100
+                expr: ((node_filesystem_size_bytes - (node_filesystem_avail_bytes)) / node_filesystem_size_bytes) * 100
                 instant: true
                 intervalMs: 1000
                 legendFormat: __auto
