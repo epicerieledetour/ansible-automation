@@ -10,7 +10,7 @@ deleteDatasources:
     orgId: 1
 datasources:
   - name: prometheus
-    # Fixed, referenced by the panels of dashboards/slack.json
+    # Fixed, referenced by the panels of dashboards/unified.json
     uid: prometheus
     type: prometheus
     access: proxy
