@@ -1,0 +1,54 @@
+---
+# Notifies #comité-informatique when a web application has failed its
+# availability probe for more than 5 minutes (UC 6-02). The probe is the
+# blackbox_availability job of prometheus.yml.j2: it fails when the page does
+# not answer, answers an error, or no longer holds its marker, see
+# grafana_availability_checks in roles/grafana/vars/main.yml.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Applications web
+    folder: Disponibilité
+    # The probes are scraped every 60 s: evaluating more often only rereads the
+    # same sample
+    interval: 1m
+    rules:
+      - uid: webapp-offline
+        title: Application web hors ligne
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: probe_success{job="blackbox_availability"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        # Pending for 5 minutes before firing: a single failed probe, a
+        # restart, a deploy, notifies nobody
+        for: 5m
+        # Every probe gone, for instance the blackbox exporter down, is not an
+        # application outage, but nothing is watched any more: Grafana's
+        # DatasourceNoData alert says so, to the same channel
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: >-
+            {{ if .Labels.service }}{{ .Labels.service }} ({{ .Labels.hostname }})
+            est hors ligne depuis plus de 5 minutes : la page ne répond pas, répond
+            une erreur ou ne contient plus son marqueur.{{ else }}Plus aucune mesure
+            de disponibilité des applications web : leur état est inconnu.{{ end }}
+        notification_settings:
+          receiver: comité-informatique
