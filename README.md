@@ -700,7 +700,10 @@ Messages to `#comité-informatique` are alerts, those to
 Grafana's put their title in `attachments` rather than `text`. In development,
 the grafana role adds two alert rules that always fire, in Grafana's
 "Molecule" folder, one per contact point: `molecule verify` checks that both
-of their notifications reach the sink.
+of their notifications reach the sink. The "SSL certificate expiring soon"
+rule always fires there too, as Caddy's development certificates last 12
+hours: `molecule verify` checks that its notification reaches the sink, in
+`#comité-informatique-bots`.
 The sink only accepts the development token, `alert_sink_token` in
 `group_vars/all/vars.yml`, and reads requests the way Slack does: the body as
 JSON only with `Content-Type: application/json`, as a form otherwise, and the

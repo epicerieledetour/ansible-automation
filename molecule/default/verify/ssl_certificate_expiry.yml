@@ -1,0 +1,47 @@
+---
+# The rule of roles/grafana/files/grafana/provisioning/alerting/
+# ssl-certificate-expiry.yml always fires in Molecule, where Caddy's
+# local_certs issues 12-hour certificates: its notification must reach the
+# alert sink, in the info channel, with a site's certificate in it. Allows for
+# the blackbox job's first scrape (every 5 min), the rule's evaluation (every
+# minute), then Grafana's group wait (30 s).
+- name: SSL certificate expiry
+  vars:
+    _rule_title: SSL certificate expiring soon
+  block:
+    - name: "SSL certificate expiry: wait for Grafana's notification"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ alert_sink_port }}/"
+        return_content: true
+      register: _ssl_expiry_sink
+      failed_when: false
+      until: >-
+        (_ssl_expiry_sink.content | default('')).splitlines()
+        | select('search', _rule_title) | map('from_json')
+        | selectattr('answer.ok')
+        | selectattr('payload.channel', 'eq', slack_info_channel)
+        | list | length > 0
+      retries: 42
+      delay: 10
+
+    - name: "SSL certificate expiry: Grafana posted it to the info channel"
+      vars:
+        _entries: >-
+          {{ (_ssl_expiry_sink.content | default('')).splitlines()
+          | select('search', _rule_title) | map('from_json')
+          | selectattr('answer.ok') | list }}
+      ansible.builtin.assert:
+        that:
+          - _entries | selectattr('payload.channel', 'eq', slack_info_channel) | list | length > 0
+          - _entries | selectattr('payload.channel', 'eq', slack_alerts_channel) | list | length == 0
+          - _entries | to_json is search('\.localhost')
+        fail_msg: >-
+          '{{ _rule_title }}' reached the sink, accepted, as
+          {{ _entries | to_json | truncate(300) }}: see journalctl -u
+          grafana-server, and the blackbox job's
+          probe_ssl_earliest_cert_expiry in Prometheus
+
+  rescue:
+    - name: "SSL certificate expiry: record failure"
+      ansible.builtin.set_fact:
+        verify_failures: "{{ verify_failures + ['ssl_certificate_expiry: ' ~ ansible_failed_result.msg] }}"
