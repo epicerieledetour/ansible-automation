@@ -214,6 +214,18 @@ notification_settings:
   receiver: comité-informatique
 ```
 
+The `slack_credentials` role writes the shared token once per host to the
+root-only `/etc/slack/token`; Grafana and borgmatic receive it through
+systemd credentials, and Grafana's contact points read it with `$__file{}`.
+Borgmatic records successful and failed repository backups through
+`after_backup` and `on_error`, then the unique `system` configuration uses
+`after_everything` to send one summary per host run to the information channel.
+The summary can
+include partial successes and failures. The global hooks live only in the
+`system` configuration to avoid sending duplicate summaries; a targeted run
+using another config does not send one. Slack delivery errors are logged
+without changing the backup result. No alert rule uses the Grafana contact
+points yet.
 grafana-server gets the token as a systemd credential, from the root-only
 `/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
 The alert rules are provisioned from
@@ -240,10 +252,12 @@ The next run sends it again. A notification error never changes the result of
 the backup.
 
 On a Molecule/dev environment no notification reaches Slack: the URL points at
-the `alert_sink` role's HTTP server on the grafana host, and the token is a
-fake one, `alert_sink_token`, which the sink checks for, so senders never get
-the real token. See [Alerting](#alerting) below to read what the sink
-received.
+the `alert_sink` role's HTTP server on the grafana host, and notification
+senders use the fake `alert_sink_token`, which the sink checks for. The
+slack-metrics service is the exception: it needs the real token to call Slack's
+`users.list` API, so the role stores it separately at
+`/etc/slack/metrics-token` on the metrics host in development. See
+[Alerting](#alerting) below to read what the sink received.
 
 #### The Slack app and its token
 
@@ -442,9 +456,11 @@ with the bot token of Le Détour's Slack app, the one the
 [The Slack app and its token](#the-slack-app-and-its-token) and
 [Setting or rotating the token](#setting-or-rotating-the-token).
 
-The role writes the token root-only to `/etc/slack-metrics/token` and
-immediately runs the count once, so an invalid token fails the playbook rather
-than the next daily run:
+The `slack_credentials` role provides its token as a systemd credential; in
+development it uses the real token from `/etc/slack/metrics-token`, while in
+production it shares `/etc/slack/token` with the notification senders. The
+role immediately runs the count once, so an invalid token fails the playbook
+rather than the next daily run:
 
 ```bash
 ansible-playbook playbook.yml --tags slack_metrics
