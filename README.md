@@ -226,6 +226,30 @@ include partial successes and failures. The global hooks live only in the
 using another config does not send one. Slack delivery errors are logged
 without changing the backup result. No alert rule uses the Grafana contact
 points yet.
+grafana-server gets the token as a systemd credential, from the root-only
+`/etc/grafana-slack/token`, which the contact points read with `$__file{}`.
+The alert rules are provisioned from
+`roles/grafana/files/grafana/provisioning/alerting/`:
+
+| file | fires when | contact point |
+|---|---|---|
+| `borg-backup-freshness.yml` | a backup is more than 24 hours old | `comité-informatique-bots` |
+| `webapp-availability.yml` | a web application has failed its availability probe for more than 5 minutes, and again once it is back | `comité-informatique` |
+| `partition-size.yml` | a partition is more than 75 % full for 5 minutes | `comité-informatique-bots` |
+| `ssl-certificate-expiry.yml` | a site's certificate, as probed by the blackbox exporter, expires in less than 15 days (Caddy renews them 30 days ahead); repeated once a day | `comité-informatique-bots` |
+
+Borgmatic posts one summary per run to the information channel, with the
+token in the root-only `/etc/borgmatic.d/slack-token`. Its hooks, in
+`roles/borgmatic_snippet/templates/borgmatic_config.yaml.j2`, call
+`/usr/local/sbin/borgmatic-slack-notify.py`. Each configuration records the
+backup of each repository when it starts, when it succeeds and when it fails.
+Only the `system` configuration starts a run's records and sends the summary,
+so a run sends one summary. A run limited to another configuration, with
+`--config`, sends none. A repository that started and did not succeed is
+reported as failed. If Slack does not accept a summary, the script logs the
+error and keeps the summary in `/var/lib/borgmatic-slack-notify/unsent.json`.
+The next run sends it again. A notification error never changes the result of
+the backup.
 
 On a Molecule/dev environment no notification reaches Slack: the URL points at
 the `alert_sink` role's HTTP server on the grafana host, and notification
@@ -426,7 +450,7 @@ The `slack_metrics` role (group `slack_metrics`, on `srv1`) counts the members
 of the Slack workspace every day and writes the counts to `slack.prom` in
 node_exporter's textfile collector directory (`slack_metrics_textfile_dir`,
 Debian's `/var/lib/prometheus/node-exporter` by default), which serves them to
-Prometheus, shown on Grafana's "Slack" dashboard. It authenticates to Slack
+Prometheus, shown by the "Slack Members" gauge of Grafana's unified dashboard. It authenticates to Slack
 with the bot token of Le Détour's Slack app, the one the
 [notifications](#notifications) use too: see
 [The Slack app and its token](#the-slack-app-and-its-token) and
@@ -444,10 +468,11 @@ ansible-playbook playbook.yml --tags slack_metrics
 
 #### Changing the member limit
 
-The gauge's scale and colours are fixed numbers in the dashboard,
-`roles/grafana/files/grafana/dashboards/slack.json`. The 250 comes from the
-Slack for Nonprofits program: the Pro plan is free for workspaces of 250 or
-fewer members. If that changes, update four things in the file:
+The gauge's scale and colours are fixed numbers in its panel, "Slack Members",
+of the unified dashboard, `roles/grafana/files/grafana/dashboards/unified.json`.
+The 250 comes from the Slack for Nonprofits program: the Pro plan is free for
+workspaces of 250 or fewer members. If that changes, update four things in that
+panel:
 
 - `"max"`: the limit, the end of the gauge
 - the `"red"` threshold `"value"`: the limit
@@ -672,7 +697,7 @@ $ curl -kL https://grafana.localhost
 
 On a Molecule/dev environment, Google OAuth is disabled, so login falls back to Grafana's built-in default account: username `admin`, password `admin` (Grafana forces a password change on first login). In production, Grafana is only reachable through Google OAuth (see `roles/grafana/templates/grafana.ini.j2`) — users log in with their `@epicerieledetour.org` Google account, and there is no separate local admin login.
 
-The "Slack" dashboard component needs the `slack_metrics` play to have run on `srv1`
+The unified dashboard's "Slack Members" gauge needs the `slack_metrics` play to have run on `srv1`
 (`molecule verify` checks it through `verify/slack_metrics.yml`); its token
 and member limit are documented in [Slack member count](#slack-member-count).
 
@@ -693,7 +718,10 @@ Messages to `#comité-informatique` are alerts, those to
 Grafana's put their title in `attachments` rather than `text`. In development,
 the grafana role adds two alert rules that always fire, in Grafana's
 "Molecule" folder, one per contact point: `molecule verify` checks that both
-of their notifications reach the sink.
+of their notifications reach the sink. The "SSL certificate expiring soon"
+rule always fires there too, as Caddy's development certificates last 12
+hours: `molecule verify` checks that its notification reaches the sink, in
+`#comité-informatique-bots`.
 The sink only accepts the development token, `alert_sink_token` in
 `group_vars/all/vars.yml`, and reads requests the way Slack does: the body as
 JSON only with `Content-Type: application/json`, as a form otherwise, and the

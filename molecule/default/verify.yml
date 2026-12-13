@@ -126,6 +126,9 @@
     - name: Verify the alert sink
       ansible.builtin.include_tasks: verify/alert_sink.yml
 
+    - name: Verify the SSL certificate expiry alert
+      ansible.builtin.include_tasks: verify/ssl_certificate_expiry.yml
+
     - name: Report
       ansible.builtin.assert:
         that: verify_failures | length == 0
