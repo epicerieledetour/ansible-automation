@@ -433,7 +433,7 @@ The `slack_metrics` role (group `slack_metrics`, on `srv1`) counts the members
 of the Slack workspace every day and writes the counts to `slack.prom` in
 node_exporter's textfile collector directory (`slack_metrics_textfile_dir`,
 Debian's `/var/lib/prometheus/node-exporter` by default), which serves them to
-Prometheus, shown on Grafana's "Slack" dashboard. It authenticates to Slack
+Prometheus, shown by the "Slack Members" gauge of Grafana's unified dashboard. It authenticates to Slack
 with the bot token of Le Détour's Slack app, the one the
 [notifications](#notifications) use too: see
 [The Slack app and its token](#the-slack-app-and-its-token) and
@@ -449,10 +449,11 @@ ansible-playbook playbook.yml --tags slack_metrics
 
 #### Changing the member limit
 
-The gauge's scale and colours are fixed numbers in the dashboard,
-`roles/grafana/files/grafana/dashboards/slack.json`. The 250 comes from the
-Slack for Nonprofits program: the Pro plan is free for workspaces of 250 or
-fewer members. If that changes, update four things in the file:
+The gauge's scale and colours are fixed numbers in its panel, "Slack Members",
+of the unified dashboard, `roles/grafana/files/grafana/dashboards/unified.json`.
+The 250 comes from the Slack for Nonprofits program: the Pro plan is free for
+workspaces of 250 or fewer members. If that changes, update four things in that
+panel:
 
 - `"max"`: the limit, the end of the gauge
 - the `"red"` threshold `"value"`: the limit
@@ -677,7 +678,7 @@ $ curl -kL https://grafana.localhost
 
 On a Molecule/dev environment, Google OAuth is disabled, so login falls back to Grafana's built-in default account: username `admin`, password `admin` (Grafana forces a password change on first login). In production, Grafana is only reachable through Google OAuth (see `roles/grafana/templates/grafana.ini.j2`) — users log in with their `@epicerieledetour.org` Google account, and there is no separate local admin login.
 
-The "Slack" dashboard component needs the `slack_metrics` play to have run on `srv1`
+The unified dashboard's "Slack Members" gauge needs the `slack_metrics` play to have run on `srv1`
 (`molecule verify` checks it through `verify/slack_metrics.yml`); its token
 and member limit are documented in [Slack member count](#slack-member-count).
 
